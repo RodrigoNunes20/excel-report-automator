@@ -81,6 +81,10 @@ sample_data/                  # example input files
 tests/                        # unit and end-to-end tests
 ```
 
+## Safe spreadsheet exports
+
+Imported text is written to XLSX as literal text, even when it begins with an equals sign. Report-owned summary formulas still work.
+
 ## Tests
 
 ```bash

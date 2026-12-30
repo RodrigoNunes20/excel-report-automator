@@ -7,6 +7,7 @@ from typing import Optional, Sequence
 import pandas as pd
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, Reference
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -22,6 +23,19 @@ TITLE_FONT = Font(name=FONT, size=16, bold=True)
 # Column letters on the Data sheet.
 DATE, MONTH, CUSTOMER, CATEGORY, PRODUCT, QTY, AMOUNT, SOURCE, SRC_ROW = "ABCDEFGHI"
 DATA_HEADERS = ["Date", "Month", "Customer", "Category", "Product", "Quantity", "Amount", "Source file", "Source row"]
+
+
+def _literal(value):
+    """Remove characters forbidden by XLSX but never turn imported text into a formula."""
+    return ILLEGAL_CHARACTERS_RE.sub("", value) if isinstance(value, str) else value
+
+
+def _append_data(ws, values):
+    values = [_literal(value) for value in values]
+    ws.append(values)
+    for cell, value in zip(ws[ws.max_row], values):
+        if isinstance(value, str):
+            cell.data_type = "s"
 
 
 def _style_header(ws, row: int, first_col: int, last_col: int) -> None:
@@ -41,7 +55,7 @@ def _write_data_sheet(ws, frame: pd.DataFrame) -> int:
     _style_header(ws, 1, 1, len(DATA_HEADERS))
     for row in frame.itertuples(index=False):
         quantity = None if pd.isna(row.quantity) else float(row.quantity)
-        ws.append(
+        _append_data(ws,
             [
                 row.date,
                 row.date.strftime("%Y-%m"),
@@ -74,7 +88,7 @@ def _write_issues_sheet(ws, issues: Sequence[Issue]) -> None:
     if not issues:
         ws.append(["-", None, "No issues found", ""])
     for issue in issues:
-        ws.append([issue.source, issue.row, issue.reason, issue.raw])
+        _append_data(ws, [issue.source, issue.row, issue.reason, issue.raw])
     for row in ws.iter_rows(min_row=2):
         for cell in row:
             cell.font = BASE_FONT
@@ -128,8 +142,9 @@ def _write_summary_sheet(ws, frame: pd.DataFrame, last_row: int, generated_at: d
     month_range = _data_range(MONTH, last_row)
     for i, category in enumerate(categories):
         r = cat_first + i
-        ws[f"A{r}"] = category
-        ws[f"B{r}"] = f"=SUMIFS({amount},{cat_range},$A{r})"
+        ws[f"A{r}"] = _literal(category)
+        ws[f"A{r}"].data_type = "s"
+        ws[f"B{r}"] = f"=SUMPRODUCT(--({cat_range}=$A{r}),{amount})"
         ws[f"C{r}"] = f"=IFERROR(B{r}/$B$5,0)"
         ws[f"B{r}"].number_format = "#,##0.00"
         ws[f"C{r}"].number_format = "0.0%"
