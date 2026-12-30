@@ -19,7 +19,7 @@ Sales data usually arrives from several sources, each with its own format: diffe
 ## Quick start
 
 ```bash
-git clone https://github.com/<your-user>/excel-report-automator.git
+git clone https://github.com/RodrigoNunes20/excel-report-automator.git
 cd excel-report-automator
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
